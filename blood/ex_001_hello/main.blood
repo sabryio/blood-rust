@@ -11,3 +11,11 @@ pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
 test "greets" {
     assert greet() == "Hello, Bloodlings! 🩸\n"
 }
+
+pub fn bench_greet(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0
+    while b.step() {
+        acc = acc.wrapping_add(greet().len())
+    }
+    acc
+}

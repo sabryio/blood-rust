@@ -1,0 +1,153 @@
+namespace ex_002_temperature_converter
+
+@derive(Copy, Eq, Show)
+pub enum Unit { Celsius, Fahrenheit, Kelvin }
+
+@derive(Copy, Show)
+pub struct Temperature { pub value: f64, pub unit: Unit }
+
+pub struct ParseError { pub input: str }
+
+pub fn Temperature.convert(t: Temperature, to: Unit) -> Temperature {
+    if t.unit == to { return t }
+    let celsius = match t.unit {
+        Unit.Celsius    => t.value,
+        Unit.Fahrenheit => (t.value - 32.0) * 5.0 / 9.0,
+        Unit.Kelvin     => t.value - 273.15,
+    }
+    let converted = match to {
+        Unit.Celsius    => celsius,
+        Unit.Fahrenheit => celsius * 9.0 / 5.0 + 32.0,
+        Unit.Kelvin     => celsius + 273.15,
+    }
+    Temperature { value: converted, unit: to }
+}
+
+pub fn parse_unit(s: str) -> Unit fails { ParseError } {
+    match s {
+        "C" | "c" | "celsius"    => Unit.Celsius,
+        "F" | "f" | "fahrenheit" => Unit.Fahrenheit,
+        "K" | "k" | "kelvin"     => Unit.Kelvin,
+        _                        => fail ParseError { input: s.clone() },
+    }
+}
+
+pub fn parse_temperature(s: str) -> Temperature fails { std.Malformed, ParseError } {
+    if s.len() < 2 { fail std.Malformed { at: 0 } }
+    let unit_char = s[s.len() - 1..s.len()].clone()
+    let value_str = s[0..s.len() - 1].trim()
+    let value     = std.num.parse_f64(value_str)?
+    let unit      = parse_unit(unit_char)?
+    Temperature { value, unit }
+}
+
+pub fn format_temperature(t: Temperature) -> str {
+    let symbol = match t.unit {
+        Unit.Celsius    => "°C",
+        Unit.Fahrenheit => "°F",
+        Unit.Kelvin     => "K",
+    }
+    let rounded = (t.value * 100.0).round() / 100.0
+    let num_str = std.text.show(rounded)
+    let display = if num_str.ends_with(".0") {
+        num_str[0..num_str.len() - 2].clone()
+    } else {
+        num_str
+    }
+    "${display}${symbol}"
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed, ParseError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() < 2 {
+            std.sys.Stdio.write_out("Usage: temperature_converter <value><unit> <target_unit>\nExample: temperature_converter 100C F\n")?
+            return
+        }
+        let from = parse_temperature(args[0])?
+        let to   = parse_unit(args[1])?
+        let result = Temperature.convert(from, to)
+        std.sys.Stdio.write_out("${format_temperature(from)} = ${format_temperature(result)}\n")?
+    }
+}
+
+test "celsius to fahrenheit" {
+    let t      = Temperature { value: 100.0, unit: Unit.Celsius }
+    let result = Temperature.convert(t, Unit.Fahrenheit)
+    assert result.value == 212.0
+    assert result.unit  == Unit.Fahrenheit
+}
+
+test "fahrenheit to celsius" {
+    let t      = Temperature { value: 32.0, unit: Unit.Fahrenheit }
+    let result = Temperature.convert(t, Unit.Celsius)
+    assert result.value == 0.0
+    assert result.unit  == Unit.Celsius
+}
+
+test "celsius to kelvin" {
+    let t      = Temperature { value: 0.0, unit: Unit.Celsius }
+    let result = Temperature.convert(t, Unit.Kelvin)
+    assert result.value == 273.15
+    assert result.unit  == Unit.Kelvin
+}
+
+test "kelvin to fahrenheit" {
+    let t      = Temperature { value: 373.15, unit: Unit.Kelvin }
+    let result = Temperature.convert(t, Unit.Fahrenheit)
+    assert (result.value * 100.0).round() == 21200.0
+    assert result.unit  == Unit.Fahrenheit
+}
+
+test "same unit is identity" {
+    let t = Temperature { value: 42.0, unit: Unit.Celsius }
+    let r = Temperature.convert(t, Unit.Celsius)
+    assert r.value == 42.0
+}
+
+test "parse temperature" {
+    let t = parse_temperature("100C")?
+    assert t.value == 100.0
+    assert t.unit  == Unit.Celsius
+}
+
+test "parse unit variants" {
+    assert parse_unit("C")?      == Unit.Celsius
+    assert parse_unit("f")?      == Unit.Fahrenheit
+    assert parse_unit("kelvin")? == Unit.Kelvin
+}
+
+test "format temperature" {
+    let t = Temperature { value: 100.0, unit: Unit.Celsius }
+    assert format_temperature(t) == "100°C"
+}
+
+pub fn bench_convert_chain(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0
+    while b.step() {
+        let t = Temperature { value: 100.0, unit: Unit.Celsius }
+        let f = Temperature.convert(t, Unit.Fahrenheit)
+        let k = Temperature.convert(f, Unit.Kelvin)
+        let c = Temperature.convert(k, Unit.Celsius)
+        acc = acc.wrapping_add(c.value.to_u64())
+    }
+    acc
+}
+
+pub fn bench_parse_temperature(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0
+    while b.step() {
+        let t = parse_temperature("100C") ?? Temperature { value: 0.0, unit: Unit.Celsius }
+        acc = acc.wrapping_add(t.value.to_u64())
+    }
+    acc
+}
+
+pub fn bench_format_temperature(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0
+    let t = Temperature { value: 36.6, unit: Unit.Celsius }
+    while b.step() {
+        acc = acc.wrapping_add(format_temperature(t).len())
+    }
+    acc
+}

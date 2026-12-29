@@ -1,0 +1,5 @@
+Package {
+    name: "ex_002_temperature_converter"
+    version: "0.1.0"
+    entry: "ex_002_temperature_converter.main"
+}
