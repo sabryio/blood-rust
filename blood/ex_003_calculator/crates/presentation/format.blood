@@ -1,0 +1,27 @@
+namespace calculator.presentation
+
+pub fn format_calculation(c: calculator.application.Calculation) -> str {
+    let a_s = format_number(c.a)
+    let b_s = format_number(c.b)
+    let r_s = format_number(c.result)
+    "${a_s} ${calculator.domain.Op.symbol(c.op)} ${b_s} = ${r_s}"
+}
+
+pub fn format_number(n: f64) -> str {
+    let s = std.text.show(n)
+    if s.ends_with(".0") {
+        s[0..s.len() - 2].clone()
+    } else {
+        s
+    }
+}
+
+test "format number strips trailing zero" {
+    assert format_number(100.0) == "100"
+    assert format_number(3.14)  == "3.14"
+}
+
+test "format calculation" {
+    let c = calculator.application.calculate(10.0, calculator.domain.Op.Div, 4.0)?
+    assert format_calculation(c) == "10 / 4 = 2.5"
+}

@@ -1,0 +1,60 @@
+namespace calculator.domain
+
+@derive(Copy, Eq, Show)
+pub enum Op { Add, Sub, Mul, Div }
+
+@derive(Copy, Eq, Show)
+pub enum CalcError.Kind {
+    DivisionByZero,
+    UnknownOp,
+}
+
+pub struct CalcError {
+    pub kind: CalcError.Kind
+    pub symbol: str
+}
+
+pub fn Op.apply(op: Op, a: f64, b: f64) -> f64 fails { CalcError } {
+    match op {
+        Op.Add => a + b,
+        Op.Sub => a - b,
+        Op.Mul => a * b,
+        Op.Div => {
+            if b == 0.0 { fail CalcError { kind: CalcError.Kind.DivisionByZero, symbol: "/" } }
+            a / b
+        },
+    }
+}
+
+pub fn Op.symbol(op: Op) -> str {
+    match op {
+        Op.Add => "+",
+        Op.Sub => "-",
+        Op.Mul => "*",
+        Op.Div => "/",
+    }
+}
+
+test "add" {
+    assert Op.apply(Op.Add, 1.0, 2.0)? == 3.0
+}
+
+test "sub" {
+    assert Op.apply(Op.Sub, 10.0, 4.0)? == 6.0
+}
+
+test "mul" {
+    assert Op.apply(Op.Mul, 3.0, 4.0)? == 12.0
+}
+
+test "div" {
+    assert Op.apply(Op.Div, 10.0, 4.0)? == 2.5
+}
+
+test "div by zero" {
+    let caught = try { Op.apply(Op.Div, 1.0, 0.0)?; false } catch {
+        CalcError { kind: CalcError.Kind.DivisionByZero, .. } => true
+        _ => ?
+    }
+    assert caught
+}

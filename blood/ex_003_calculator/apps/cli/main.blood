@@ -1,0 +1,16 @@
+namespace calculator.cli
+
+pub fn main() fails { std.sys.IoError, std.Malformed, calculator.domain.CalcError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 3 {
+            std.sys.Stdio.write_out("Usage: calculator <number> <op> <number>\nOps: + - * /\nExample: calculator 10 / 3\n")?
+            return
+        }
+        let a    = calculator.infrastructure.parse_number(args[0])?
+        let op   = calculator.infrastructure.parse_op(args[1])?
+        let b    = calculator.infrastructure.parse_number(args[2])?
+        let calc = calculator.application.calculate(a, op, b)?
+        std.sys.Stdio.write_out("${calculator.presentation.format_calculation(calc)}\n")?
+    }
+}

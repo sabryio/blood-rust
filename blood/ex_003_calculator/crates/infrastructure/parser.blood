@@ -1,0 +1,37 @@
+namespace calculator.infrastructure
+
+pub fn parse_op(s: str) -> calculator.domain.Op fails { calculator.domain.CalcError } {
+    match s {
+        "+" => calculator.domain.Op.Add,
+        "-" => calculator.domain.Op.Sub,
+        "*" | "x" | "X" => calculator.domain.Op.Mul,
+        "/" => calculator.domain.Op.Div,
+        _ => fail calculator.domain.CalcError { kind: calculator.domain.CalcError.Kind.UnknownOp, symbol: s.clone() },
+    }
+}
+
+pub fn parse_number(s: str) -> f64 fails { std.Malformed } {
+    std.num.parse_f64(s.trim())?
+}
+
+test "parse op symbols" {
+    assert parse_op("+")? == calculator.domain.Op.Add
+    assert parse_op("-")? == calculator.domain.Op.Sub
+    assert parse_op("*")? == calculator.domain.Op.Mul
+    assert parse_op("/")? == calculator.domain.Op.Div
+    assert parse_op("x")? == calculator.domain.Op.Mul
+}
+
+test "parse op unknown" {
+    let caught = try { parse_op("%")?; false } catch {
+        calculator.domain.CalcError { kind: calculator.domain.CalcError.Kind.UnknownOp, .. } => true
+        _ => ?
+    }
+    assert caught
+}
+
+test "parse number" {
+    assert parse_number("42")?   == 42.0
+    assert parse_number("3.14")? == 3.14
+    assert parse_number(" 7 ")?  == 7.0
+}

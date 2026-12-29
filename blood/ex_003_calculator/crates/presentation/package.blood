@@ -1,0 +1,8 @@
+Package {
+    name: "calculator.presentation"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "calculator.domain" }
+        Dep { name: "calculator.application" }
+    ]
+}

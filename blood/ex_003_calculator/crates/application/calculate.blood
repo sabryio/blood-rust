@@ -1,0 +1,26 @@
+namespace calculator.application
+
+@derive(Copy)
+pub struct Calculation {
+    pub a:      f64
+    pub op:     calculator.domain.Op
+    pub b:      f64
+    pub result: f64
+}
+
+pub fn calculate(a: f64, op: calculator.domain.Op, b: f64) -> Calculation fails { calculator.domain.CalcError } {
+    let result = calculator.domain.Op.apply(op, a, b)?
+    Calculation { a, op, b, result }
+}
+
+test "calculate add" {
+    let c = calculate(1.0, calculator.domain.Op.Add, 2.0)?
+    assert c.result == 3.0
+    assert c.a      == 1.0
+    assert c.b      == 2.0
+}
+
+test "calculate div" {
+    let c = calculate(10.0, calculator.domain.Op.Div, 4.0)?
+    assert c.result == 2.5
+}

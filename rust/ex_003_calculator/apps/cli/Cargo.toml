@@ -1,0 +1,10 @@
+[package]
+name = "calculator-cli"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+calculator-domain         = { path = "../../crates/domain" }
+calculator-application    = { path = "../../crates/application" }
+calculator-infrastructure = { path = "../../crates/infrastructure" }
+calculator-presentation   = { path = "../../crates/presentation" }

@@ -1,0 +1,11 @@
+Package {
+    name: "calculator.cli"
+    version: "0.1.0"
+    entry: "calculator.cli.main"
+    deps: [
+        Dep { name: "calculator.domain" }
+        Dep { name: "calculator.application" }
+        Dep { name: "calculator.infrastructure" }
+        Dep { name: "calculator.presentation" }
+    ]
+}

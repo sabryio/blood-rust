@@ -1,0 +1,55 @@
+version: "3"
+
+vars:
+  ENTRY: calculator.cli.main
+
+tasks:
+  default:
+    desc: Check, test, and lint
+    cmds:
+      - task: check
+      - task: test
+      - task: lint
+
+  check:
+    desc: Type-check and ownership-check the workspace
+    cmds:
+      - blood check
+
+  test:
+    desc: Run all tests across the workspace
+    cmds:
+      - blood test
+
+  test:watch:
+    desc: Re-run tests on every file save (--read-only-store skips sync)
+    cmds:
+      - blood test --watch
+
+  lint:
+    desc: Lint the workspace — must be clean before committing
+    cmds:
+      - blood lint
+
+  bench:
+    desc: Run all benchmarks
+    cmds:
+      - blood bench
+
+  run:
+    desc: Run the CLI (pass args with -- e.g. task run -- 10 / 3)
+    cmds:
+      - blood run {{.ENTRY}} -- {{.CLI_ARGS}}
+
+  build:
+    desc: Build a release binary
+    cmds:
+      - blood build {{.ENTRY}}
+
+  ci:
+    desc: Full CI sequence — check, test, lint, build
+    cmds:
+      - task: check
+      - task: test
+      - task: lint
+      - task: build
