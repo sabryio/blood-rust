@@ -1,0 +1,109 @@
+// Presentation layer — human-readable output.
+// Knows about domain and application; knows nothing about files or CLI args.
+namespace csv.presentation
+
+// Renders a Document as an aligned table for terminal output.
+// Each column is padded to the width of its widest value (including the header).
+pub fn format_table(d: csv.domain.Document) -> str {
+    // col_widths[i] holds the maximum character length seen in column i.
+    let col_widths: Vec<u64> = []
+    // Seed widths from the header fields.
+    for field in d.header.fields {
+        col_widths.push(field.len())
+    }
+
+    // Expand each width if a data row has a wider value.
+    // Build a fresh widths list each pass by walking both vecs in parallel.
+    for row in d.rows {
+        let i: u64 = 0
+        for field in row.fields {
+            // get_cloned gives us an owned u64 copy to compare.
+            let current = col_widths.get_cloned(i) ?? 0
+            if field.len() > current {
+                // std.Vec.replace swaps the element at index i with the new width.
+                // i is always in bounds here so NotFound cannot occur; ?? discards it.
+                let _ = std.Vec.replace(mut col_widths, i, field.len()) ?? 0
+            }
+            i = i + 1
+        }
+    }
+
+    let out: str = ""
+
+    // Render the header row.
+    out.push(format_row(d.header, col_widths))
+    out.push("\n")
+
+    // Render a separator line under the header.
+    out.push(format_separator(col_widths))
+    out.push("\n")
+
+    // Render each data row.
+    for row in d.rows {
+        out.push(format_row(row, col_widths))
+        out.push("\n")
+    }
+
+    out
+}
+
+// Renders one row, padding each field to its column width.
+fn format_row(row: csv.domain.Row, widths: Vec<u64>) -> str {
+    let parts: Vec<str> = []
+    let i: u64 = 0
+    for field in row.fields {
+        let w = widths.get_view(i) ?? field.len()
+        parts.push(pad_right(field, w))
+        i = i + 1
+    }
+    // std.text.join concatenates with a separator.
+    std.text.join(parts, "  ")
+}
+
+// Renders a row of dashes, one per column, matching column widths.
+fn format_separator(widths: Vec<u64>) -> str {
+    let parts: Vec<str> = []
+    for w in widths {
+        // Build a string of `w` dashes.
+        let dashes: str = ""
+        let j: u64 = 0
+        while j < w {
+            dashes.push("-")
+            j = j + 1
+        }
+        parts.push(dashes)
+    }
+    std.text.join(parts, "  ")
+}
+
+// Pads a string on the right with spaces to reach `width` bytes.
+// Blood has no built-in pad, so we build it manually.
+fn pad_right(s: str, width: u64) -> str {
+    let out = s.clone()
+    while out.len() < width {
+        out.push(" ")
+    }
+    out
+}
+
+// Formats a summary line: row count and column count.
+pub fn format_summary(d: csv.domain.Document) -> str {
+    let rows = csv.application.row_count(d)
+    let cols = csv.domain.Document.column_count(d)
+    "${rows} rows, ${cols} columns"
+}
+
+test "pad_right pads short strings" {
+    assert pad_right("hi", 5) == "hi   "
+    assert pad_right("hello", 5) == "hello"
+}
+
+test "format_summary shows row and column counts" {
+    let doc = csv.domain.Document {
+        header: csv.domain.Row { fields: ["a", "b"] },
+        rows: [
+            csv.domain.Row { fields: ["1", "2"] },
+        ],
+    }
+    assert format_summary(doc) == "1 rows, 2 columns"
+}

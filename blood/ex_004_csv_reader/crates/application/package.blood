@@ -1,0 +1,7 @@
+Package {
+    name: "csv.application"
+    version: "0.1.0"
+    deps: [
+        Dep { name: "csv.domain" }
+    ]
+}

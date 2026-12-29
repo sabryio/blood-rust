@@ -1,0 +1,39 @@
+// Entry point — CLI wiring only.
+// Reads arguments, calls infrastructure to load the file,
+// calls presentation to format the output, writes to stdout.
+// No business logic lives here.
+namespace csv.cli
+
+// `provide { std.sys.Host }` wires all system services (Fs, Stdio, Env, etc.)
+// for the lifetime of this block. Services are dropped in reverse order on exit.
+pub fn main() fails { std.sys.IoError, std.Malformed, csv.domain.CsvError } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+
+        if args.len() < 1 {
+            std.sys.Stdio.write_out("Usage: csv_reader <file.csv> [column]\n")?
+            return
+        }
+
+        // Load and parse the CSV file from disk.
+        // read_csv needs { std.sys.Fs } which is provided by Host above.
+        let doc = csv.infrastructure.read_csv(args[0])?
+
+        if args.len() >= 2 {
+            // Column mode: print every value in the named column.
+            let col_name = args[1]
+            let result = csv.application.column_values(doc, col_name)
+            if result is .Some(values) {
+                for v in values {
+                    std.sys.Stdio.write_out("${v}\n")?
+                }
+            } else {
+                std.sys.Stdio.write_out("column not found: ${col_name}\n")?
+            }
+        } else {
+            // Table mode: print the full table and a summary.
+            std.sys.Stdio.write_out(csv.presentation.format_table(doc))?
+            std.sys.Stdio.write_out("${csv.presentation.format_summary(doc)}\n")?
+        }
+    }
+}

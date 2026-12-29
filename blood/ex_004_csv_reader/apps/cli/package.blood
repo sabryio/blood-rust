@@ -1,0 +1,11 @@
+Package {
+    name: "csv.cli"
+    version: "0.1.0"
+    entry: "csv.cli.main"
+    deps: [
+        Dep { name: "csv.domain" }
+        Dep { name: "csv.application" }
+        Dep { name: "csv.infrastructure" }
+        Dep { name: "csv.presentation" }
+    ]
+}

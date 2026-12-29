@@ -129,6 +129,48 @@ task ci          # check + test + clippy + build
 
 ---
 
+## ex_004_csv_reader
+
+Reads a CSV file from disk, parses it into a typed document, and either prints an aligned table or extracts a named column. Introduces file I/O (`std.sys.Fs` / `std::fs`), byte-level string parsing, and in-memory filesystem testing.
+
+```
+apps/
+  cli/             entry point — table mode and column mode
+crates/
+  domain/          Row, Document, CsvError — no deps
+  application/     column_values, row_count — depends on domain
+  infrastructure/  parse_line, parse_csv, read_csv — depends on domain
+  presentation/    format_table, format_summary — depends on domain + application
+```
+
+**Blood** (Taskfile)
+
+```sh
+cd blood/ex_004_csv_reader
+
+task                          # check + test + lint
+task run -- sample.csv        # print aligned table
+task run -- sample.csv name   # print values in the "name" column
+task build
+task ci
+```
+
+**Rust** (Taskfile)
+
+```sh
+cd rust/ex_004_csv_reader
+
+task                                        # check + test + clippy
+task run -- blood/ex_004_csv_reader/sample.csv
+task run -- blood/ex_004_csv_reader/sample.csv name
+task build
+task ci
+```
+
+A `sample.csv` lives in `blood/ex_004_csv_reader/sample.csv` and can be used by both.
+
+---
+
 ## Benchmark results
 
 Measured on Windows x86-64, Blood `-O3`, Rust `--release`.

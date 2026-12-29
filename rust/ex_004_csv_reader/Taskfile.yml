@@ -1,0 +1,45 @@
+version: "3"
+
+vars:
+  BIN: csv-cli
+
+tasks:
+  default:
+    desc: Check, test, and clippy
+    cmds:
+      - task: check
+      - task: test
+      - task: clippy
+
+  check:
+    desc: Type-check the workspace without building
+    cmds:
+      - cargo check --workspace
+
+  test:
+    desc: Run all tests across the workspace
+    cmds:
+      - cargo test --workspace
+
+  clippy:
+    desc: Lint with Clippy — must be clean before committing
+    cmds:
+      - cargo clippy --workspace -- -D warnings
+
+  run:
+    desc: Run the CLI (pass args with -- e.g. task run -- file.csv)
+    cmds:
+      - cargo run --bin {{.BIN}} -- {{.CLI_ARGS}}
+
+  build:
+    desc: Build a release binary
+    cmds:
+      - cargo build --release --bin {{.BIN}}
+
+  ci:
+    desc: Full CI sequence — check, test, clippy, build
+    cmds:
+      - task: check
+      - task: test
+      - task: clippy
+      - task: build

@@ -1,0 +1,166 @@
+// Infrastructure layer — CSV parsing and file I/O.
+// Depends on csv.domain for Row, Document, and CsvError.
+// Nothing here knows about formatting or CLI arguments.
+namespace csv.infrastructure
+
+// Splits one line of CSV text into fields.
+// Handles quoted fields: "hello, world" is one field.
+// Does not handle escaped quotes inside quoted fields (not needed for this exercise).
+//
+// `line` is a read borrow — we borrow the caller's string and return owned Vec<str>.
+// Each field is cloned out of the slice because Vec<str> cannot hold views.
+pub fn parse_line(line: str) -> Vec<str> {
+    let fields: Vec<str> = []
+    let current: str = ""
+    let in_quotes = false
+    let i: u64 = 0
+
+    // Walk byte by byte.
+    // Blood strings are UTF-8; ASCII characters like , and " are always single bytes,
+    // so byte-level iteration is safe here.
+    while i < line.len() {
+        let b = line.byte(i)
+
+        if in_quotes {
+            if b == 34u8 {
+                // 34 is the ASCII code for `"` — closing quote, end quoted field.
+                in_quotes = false
+            } else {
+                // Any other byte inside quotes — append this single byte as a str slice.
+                // s[i..i+1] is a view into s; .push() on str takes a str borrow.
+                current.push(line[i..i + 1])
+            }
+            i = i + 1
+            continue
+        }
+
+        if b == 44u8 {
+            // 44 is ASCII `,` — field separator.
+            // Clone current into the fields vec (Vec<str> takes owned strings).
+            fields.push(current.clone())
+            current = ""
+        } else if b == 34u8 {
+            // Opening quote — switch into quoted mode.
+            in_quotes = true
+        } else {
+            // Regular character — append this single byte as a str slice.
+            current.push(line[i..i + 1])
+        }
+        i = i + 1
+    }
+
+    // Push the last field (there is no trailing comma to trigger it).
+    fields.push(current)
+    fields
+}
+
+// Parses a full CSV string into a Document.
+// The first line is the header; subsequent lines are data rows.
+//
+// `fails { csv.domain.CsvError }` — the caller must handle or propagate this.
+pub fn parse_csv(text: str) -> csv.domain.Document fails { csv.domain.CsvError } {
+    // .lines() returns Vec<str>; each element is owned.
+    let lines = text.lines()
+
+    if lines.is_empty() {
+        // `fail` raises the named error variant.
+        // Because CsvError has only one variant named EmptyFile here,
+        // Blood can infer the type from the fails clause.
+        fail csv.domain.CsvError.EmptyFile
+    }
+
+    // The first line is always the header.
+    // We already checked is_empty() above, so get_view(0) is safe.
+    // get_view returns Option<view str>; ?? provides the fallback (unreachable here).
+    let header_line = lines.get_view(0) ?? ""
+    let header = csv.domain.Row { fields: parse_line(header_line) }
+    let col_count = header.fields.len()
+
+    let rows: Vec<csv.domain.Row> = []
+
+    // i starts at 1 to skip the header line.
+    let i: u64 = 1
+    while i < lines.len() {
+        let line = lines.get_view(i) ?? ""
+        // Skip completely blank lines (trailing newline at end of file).
+        if line.trim() == "" {
+            i = i + 1
+            continue
+        }
+        let fields = parse_line(line)
+        if fields.len() != col_count {
+            fail csv.domain.CsvError.FieldCountMismatch {
+                // i is 0-based but humans count from 1; add 1 for the header offset.
+                row:      i + 1
+                expected: col_count
+                got:      fields.len()
+            }
+        }
+        rows.push(csv.domain.Row { fields })
+        i = i + 1
+    }
+
+    csv.domain.Document { header, rows }
+}
+
+// Reads a file from disk and parses it as CSV.
+// `needs { std.sys.Fs }` — this function requires the filesystem service.
+// The caller must `provide { std.sys.Host }` (which includes Fs) at the root.
+pub fn read_csv(path: str) -> csv.domain.Document
+    needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed, csv.domain.CsvError }
+{
+    // read_text reads the whole file as a UTF-8 string.
+    // The `?` propagates IoError or Malformed up to the caller.
+    let text = std.sys.Fs.read_text(path)?
+    parse_csv(text)?
+}
+
+test "parse single line" {
+    let fields = parse_line("alice,30,engineer")
+    assert fields.len() == 3
+    assert fields.get(0)? == "alice"
+    assert fields.get(1)? == "30"
+    assert fields.get(2)? == "engineer"
+}
+
+test "parse quoted field" {
+    let fields = parse_line("\"hello, world\",42")
+    assert fields.len() == 2
+    assert fields.get(0)? == "hello, world"
+}
+
+test "parse csv header and rows" {
+    let text = "id,name,age\n1,alice,30\n2,bob,25\n"
+    let doc = parse_csv(text)?
+    assert doc.header.fields.len() == 3
+    assert doc.rows.len() == 2
+    assert doc.rows.get(0)?.fields.get(1)? == "alice"
+}
+
+test "parse csv empty" {
+    let caught = try { parse_csv("")?; false } catch {
+        csv.domain.CsvError.EmptyFile => true
+        _ => ?
+    }
+    assert caught
+}
+
+test "parse csv field count mismatch" {
+    let caught = try { parse_csv("a,b\n1,2,3")?; false } catch {
+        csv.domain.CsvError.FieldCountMismatch { .. } => true
+        _ => ?
+    }
+    assert caught
+}
+
+test "parse csv with memfs" {
+    // std.sys.MemFs keeps the filesystem in memory — no real disk access.
+    // This lets us test read_csv without creating actual files.
+    provide { std.sys.MemFs } {
+        std.sys.Fs.write("test.csv", std.bytes.of_str("id,name\n1,alice\n"))?
+        let doc = read_csv("test.csv")?
+        assert doc.rows.len() == 1
+        assert doc.rows.get(0)?.fields.get(1)? == "alice"
+    }
+}

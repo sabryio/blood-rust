@@ -1,0 +1,72 @@
+// Domain layer — pure types only.
+// No I/O, no parsing, no std.sys deps.
+// Every other layer depends on this one; this one depends on nothing.
+namespace csv.domain
+
+// A single parsed row: an ordered list of string fields.
+// @derive(Show) lets Blood print it in "$row" interpolations.
+@derive(Show)
+pub struct Row {
+    pub fields: Vec<str>
+}
+
+// The header row plus all data rows from one CSV document.
+@derive(Show)
+pub struct Document {
+    pub header: Row
+    pub rows:   Vec<Row>
+}
+
+// All errors this workspace can produce, in one place.
+// Keeping errors in domain means every layer can fail with the same type
+// without creating circular dependencies.
+@derive(Copy, Eq, Show)
+pub enum CsvError {
+    // The file contained no lines at all — not even a header.
+    EmptyFile,
+    // A data row had a different number of fields than the header.
+    // `row` is 1-based so error messages read naturally.
+    FieldCountMismatch { row: u64, expected: u64, got: u64 },
+}
+
+// Returns the number of columns this document has (driven by the header).
+pub fn Document.column_count(d: Document) -> u64 {
+    d.header.fields.len()
+}
+
+// Looks up the index of a column by name.
+// Returns .None if the name is not in the header.
+// Uses get_view so we borrow each field without cloning.
+pub fn Document.column_index(d: Document, name: str) -> Option<u64> {
+    let i: u64 = 0
+    for field in d.header.fields {
+        // field is a read borrow of each Vec<str> element.
+        if field == name { return .Some(i) }
+        i = i + 1
+    }
+    .None
+}
+
+test "column_count" {
+    let doc = Document {
+        header: Row { fields: ["id", "name", "age"] },
+        rows:   [],
+    }
+    assert Document.column_count(doc) == 3
+}
+
+test "column_index found" {
+    let doc = Document {
+        header: Row { fields: ["id", "name", "age"] },
+        rows:   [],
+    }
+    assert Document.column_index(doc, "name") == .Some(1)
+}
+
+test "column_index missing" {
+    let doc = Document {
+        header: Row { fields: ["id", "name"] },
+        rows:   [],
+    }
+    assert Document.column_index(doc, "email") == .None
+}

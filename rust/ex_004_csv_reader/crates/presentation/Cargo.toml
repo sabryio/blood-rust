@@ -1,0 +1,8 @@
+[package]
+name = "csv-presentation"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+csv-domain      = { path = "../domain" }
+csv-application = { path = "../application" }

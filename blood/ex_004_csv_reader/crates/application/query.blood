@@ -1,0 +1,65 @@
+// Application layer — use-case logic.
+// Knows about the domain; knows nothing about files, CLI, or formatting.
+// Two use cases: get a column by name, count rows.
+namespace csv.application
+
+// Returns every value in the named column, in row order.
+// Returns .None if the column name does not exist in the header.
+//
+// `d: csv.domain.Document` — read borrow; we don't take ownership.
+// The returned Vec<str> is owned: each value is cloned out of the row.
+pub fn column_values(d: csv.domain.Document, name: str) -> Option<Vec<str>> {
+    // column_index returns Option<u64>; let-else unwraps or returns .None.
+    let .Some(idx) = csv.domain.Document.column_index(d, name) else { return .None }
+
+    let values: Vec<str> = []
+    for row in d.rows {
+        // get_view returns Option<view str> — a borrow, not a clone.
+        // We need an owned str to push into Vec<str>, so .clone() the view.
+        let value = row.fields.get_view(idx) ?? ""
+        values.push(value.to_owned())
+    }
+    .Some(values)
+}
+
+// Returns the number of data rows (not counting the header).
+pub fn row_count(d: csv.domain.Document) -> u64 {
+    d.rows.len()
+}
+
+test "column_values found" {
+    let doc = csv.domain.Document {
+        header: csv.domain.Row { fields: ["id", "name"] },
+        rows: [
+            csv.domain.Row { fields: ["1", "alice"] },
+            csv.domain.Row { fields: ["2", "bob"] },
+        ],
+    }
+    // unwrap the Option with let-else
+    let .Some(names) = column_values(doc, "name") else {
+        assert false
+        return
+    }
+    assert names.len() == 2
+    assert names.get(0)? == "alice"
+    assert names.get(1)? == "bob"
+}
+
+test "column_values missing" {
+    let doc = csv.domain.Document {
+        header: csv.domain.Row { fields: ["id"] },
+        rows:   [],
+    }
+    assert column_values(doc, "email") == .None
+}
+
+test "row_count returns data row count" {
+    let doc = csv.domain.Document {
+        header: csv.domain.Row { fields: ["id"] },
+        rows: [
+            csv.domain.Row { fields: ["1"] },
+            csv.domain.Row { fields: ["2"] },
+        ],
+    }
+    assert row_count(doc) == 2
+}
