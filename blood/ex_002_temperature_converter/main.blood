@@ -57,7 +57,7 @@ pub fn format_temperature(t: Temperature) -> str {
     "${display}${symbol}"
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed, ParseError } {
+pub fn main() fails { std.sys.IoError, std.Malformed, ParseError } {
     provide { std.sys.Host } {
         let args = std.os.args()
         if args.len() < 2 {
