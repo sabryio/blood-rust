@@ -1,0 +1,13 @@
+namespace ex_001_hello
+
+pub fn greet() -> str {
+    "Hello, Bloodlings! 🩸\n"
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(greet())?
+}
+
+test "greets" {
+    assert greet() == "Hello, Bloodlings! 🩸\n"
+}
